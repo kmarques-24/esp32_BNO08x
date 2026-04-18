@@ -774,6 +774,12 @@ esp_err_t BNO08x::init_sh2_HAL()
     // reset BNO08x
     toggle_reset();
 
+    // ADDED to check bugs fixed for init stall
+    toggle_reset();
+    ESP_LOGI(TAG, "post-toggle_reset HINT level: %d", gpio_get_level(imu_config.io_int));
+    vTaskDelay(pdMS_TO_TICKS(200));  // temporary test
+    ESP_LOGI(TAG, "after 200ms HINT level: %d", gpio_get_level(imu_config.io_int));
+
     if (sh2_open(&sh2_HAL, BNO08xSH2HAL::hal_cb, NULL) != SH2_OK)
     {
         // clang-format off
@@ -1840,6 +1846,12 @@ void BNO08x::toggle_reset()
     vTaskDelay(HARD_RESET_DELAY_MS);      // 10ns min, set to larger delay to let things stabilize(Anton)
     gpio_intr_enable(imu_config.io_int);  // enable interrupts before bringing out of reset
     gpio_set_level(imu_config.io_rst, 1); // bring out of reset
+
+    // ADDED to try and fix stall during init
+    vTaskDelay(pdMS_TO_TICKS(150));
+    if (gpio_get_level(imu_config.io_int) == 0) {
+         xEventGroupSetBits(sync_ctx.evt_grp_task, EVT_GRP_BNO08x_TASK_HINT_ASSRT_BIT);
+     }
 }
 
 /**
